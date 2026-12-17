@@ -2556,3 +2556,80 @@ phdr_sanity(elfobj_t *obj, void *phdr)
 	}
 	return true;
 }
+
+
+bool
+build_addr_cache(struct elfobj *obj)
+{
+	elf_symtab_iterator_t symtab_iter;
+	elf_dynsym_iterator_t dynsym_iter;
+	uint64_t symtab_count = 0, dynsym_count = 0;
+	struct elf_symbol symbol;
+
+	(void) elf_symtab_count(obj, &symtab_count);
+	(void) elf_dynsym_count(obj, &dynsym_count);
+
+	if (symtab_count > 0) {
+		if (hcreate_r(symtab_count * 2, &obj->cache.addr2symtab) == 0) {
+			perror("hcreate_r");
+			return false;
+		}
+	} else {
+		if (hcreate_r(1, &obj->cache.addr2symtab) == 0) {
+			perror("hcreate_r");
+			return false;
+		}
+	}
+
+	if (dynsym_count > 0) {
+		if (hcreate_r(dynsym_count * 2, &obj->cache.addr2dynsym) == 0) {
+			perror("hcreate_r");
+			return false;
+		}
+	} else {
+		if (hcreate_r(1, &obj->cache.addr2dynsym) == 0) {
+			perror("hcreate_r");
+			return false;
+		}
+	}
+
+	elf_symtab_iterator_init(obj, &symtab_iter);
+	while (elf_symtab_iterator_next(&symtab_iter, &symbol) == ELF_ITER_OK) {
+		if (symbol.value == 0)
+			continue;
+		char *key = malloc(32);
+		struct elf_symbol *symdata = malloc(sizeof(*symdata));
+
+		if (key == NULL || symdata == NULL) {
+			perror("malloc");
+			return false;
+		}
+
+		memcpy(symdata, &symbol, sizeof(*symdata));
+		snprintf(key, 32, "%#lx", (uint64_t)symbol.value);
+		ENTRY e = {.key = key, .data = symdata}, *ep;
+
+		hsearch_r(e, ENTER, &ep, &obj->cache.addr2symtab);
+	}
+
+	elf_dynsym_iterator_init(obj, &dynsym_iter);
+	while (elf_dynsym_iterator_next(&dynsym_iter, &symbol) == ELF_ITER_OK) {
+		if (symbol.value == 0)
+			continue;
+
+		char *key = malloc(32);
+		struct elf_symbol *symdata = malloc(sizeof(*symdata));
+
+		if (key == NULL || symdata == NULL) {
+			perror("malloc");
+			return false;
+		}
+
+		memcpy(symdata, &symbol, sizeof(*symdata));
+		snprintf(key, 32, "%#lx", (uint64_t)symbol.value);
+		ENTRY e = {.key = key, .data = symdata}, *ep;
+
+		hsearch_r(e, ENTER, &ep, &obj->cache.addr2symtab);
+	}
+	return true;
+}

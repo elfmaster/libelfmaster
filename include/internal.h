@@ -190,6 +190,8 @@ bool build_dynsym_data(struct elfobj *);
 
 bool build_symtab_data(struct elfobj *);
 
+bool build_addr_cache(struct elfobj *);
+
 const char * ldso_cache_bsearch(struct elf_shared_object_iterator *,
     const char *);
 

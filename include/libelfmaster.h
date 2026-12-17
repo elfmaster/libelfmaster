@@ -319,9 +319,11 @@ typedef struct elfobj {
 	 * caches
 	 */
 	struct {
-		struct hsearch_data symtab;
-		struct hsearch_data dynsym;
-		struct hsearch_data plt;
+		struct hsearch_data symtab; // cache lookup by name
+		struct hsearch_data dynsym; // cache lookup by name
+		struct hsearch_data plt; // cache lookup by name
+		struct hsearch_data addr2symtab; // cache lookup by addr
+		struct hsearch_data addr2dynsym; // cache lookup by addr
 	} cache;
 	/*
 	 * lists

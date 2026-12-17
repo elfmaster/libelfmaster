@@ -1495,6 +1495,7 @@ elf_symbol_by_range(struct elfobj *obj, uint64_t addr, struct elf_symbol *out)
 bool
 elf_symbol_by_value_lookup(struct elfobj *obj, uint64_t addr, struct elf_symbol *out)
 {
+#if 0
 	struct elf_symbol symbol;
 	elf_symtab_iterator_t symtab_iter;
 	elf_dynsym_iterator_t dynsym_iter;
@@ -1510,6 +1511,29 @@ elf_symbol_by_value_lookup(struct elfobj *obj, uint64_t addr, struct elf_symbol 
 	while (elf_symtab_iterator_next(&symtab_iter, &symbol) == ELF_ITER_OK) {
 		if (addr == symbol.value) {
 			memcpy(out, &symbol, sizeof(symbol));
+			return true;
+		}
+	}
+	return false;
+#endif
+
+	char key[32];
+	ENTRY e, *ep;
+	if (addr == 0)
+		return false;
+	snprintf(key, sizeof(key), "%#lx", (unsigned long)addr);
+	e.key = key;
+	e.data = NULL;
+
+        if (elf_flags(obj, ELF_SYMTAB_F) == true) {
+		if (hsearch_r(e, FIND, &ep, &obj->cache.addr2symtab) != 0) {
+			memcpy(out, ep->data, sizeof(*out));
+			return true;
+		}
+	}
+	if (elf_flags(obj, ELF_DYNSYM_F) == true) {
+		if (hsearch_r(e, FIND, &ep, &obj->cache.addr2dynsym) != 0) {
+			memcpy(out, ep->data, sizeof(*out));
 			return true;
 		}
 	}
@@ -3547,6 +3571,15 @@ final_load_stages:
 		elf_error_set(error, "failed to build symtab symbol data");
 		goto err;
 	}
+
+	/*
+	 * Enhance address lookup by caching address 2 symbol mappings
+	 */
+	if (build_addr_cache(obj) == false) {
+		elf_error_set(error, "failed to build addr cache");
+		goto err;
+	}
+
 	if ((obj->flags & ELF_PLT_F) && (obj->flags & ELF_DYNSYM_F)) {
 		if (build_plt_data(obj) == false) {
 			elf_error_set(error, "failed to build plt cache and list");
