@@ -1512,6 +1512,10 @@ reconstruct_elf_sections(elfobj_t *obj, elf_error_t *e)
 	const char *sname = NULL;
 	size_t total_sh_offset_len = 0;
 
+	if (obj->dynseg.exists == false)
+		return elf_error_set(e,
+		    "cannot reconstruct sections without a dynamic segment");
+
 	obj->internal_section_count = INTERNAL_SECTION_COUNT;
 	obj->internal_shstrtab_size = INTERNAL_SHSTRTAB_SIZE;
 	/*
